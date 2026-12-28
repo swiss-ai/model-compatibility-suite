@@ -42,6 +42,7 @@ mcs --spec dev                   # + checks needing /tokenize etc.
 mcs --model A --model B          # compare models (table)
 mcs --model A --model B --detail # + per-model failure reasons
 mcs --json                       # machine-readable
+mcs --enable-thinking            # send requests with thinking enabled
 mcs --providers-config providers.yaml   # compare every provider in the file
 ```
 

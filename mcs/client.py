@@ -145,9 +145,25 @@ class ChatClient:
             _record_iter_lines(resp)
         return resp
 
+    def _with_thinking(self, body: dict) -> dict:
+        """``body`` with ``chat_template_kwargs.enable_thinking=true`` when the
+        run asked for it (``--enable-thinking``), else ``body`` unchanged.
+
+        A check that sets ``enable_thinking`` itself keeps its own value: those
+        checks are about that kwarg, so the run-wide default must not flip them.
+        Other ``chat_template_kwargs`` the check sends are kept."""
+        if not self.config.enable_thinking:
+            return body
+        kwargs = body.get("chat_template_kwargs") or {}
+        if not isinstance(kwargs, dict):
+            return body
+        return {**body, "chat_template_kwargs": {"enable_thinking": True, **kwargs}}
+
     def raw(self, payload: dict, *, stream: bool = False) -> requests.Response:
         """Escape hatch for error-path / malformed-request tests."""
-        return self._post("/chat/completions", payload, stream=stream)
+        return self._post(
+            "/chat/completions", self._with_thinking(payload), stream=stream
+        )
 
     def chat(self, messages, **kw) -> dict:
         resp = self.raw(self._payload(messages, stream=False, **kw))
@@ -258,7 +274,9 @@ class ChatClient:
         }
         if tools is not None:
             body["tools"] = tools
-        resp = self._post("/tokenize", body)
+        # Same template branch as the chat requests, so the prompt /tokenize
+        # renders is the one generation sees.
+        resp = self._post("/tokenize", self._with_thinking(body))
         if not resp.ok:
             raise ApiError(resp.status_code, resp.text)
         return resp.json()["tokens"]

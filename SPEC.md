@@ -63,6 +63,7 @@ pytest                       # or: mcs --suite tools
 | `MCS_API_KEY` | falls back to `SWISSAI_RESEARCH_API_KEY` | Bearer token. `CSCS_SERVING_API` still works but is deprecated (prints a warning). |
 | `MCS_MODEL` | `CSCS-Inference/swiss-ai/Apertus-8B-Instruct-2509` | Model id sent in requests. |
 | `MCS_TIMEOUT` | `120` | Per-request timeout (seconds). |
+| `MCS_ENABLE_THINKING` | unset (off) | `1`/`true` sends every chat request, and the chat form of `/tokenize`, with `chat_template_kwargs.enable_thinking=true`. A check that sets `enable_thinking` itself keeps its own value. CLI: `--enable-thinking`. |
 | `MCS_RATE_LIMIT` | `0` (unrestricted) | Max requests per **minute** sent to the endpoint (e.g. `10` for endpoints capped at 15 req/min per user). CLI: `--rate-limit N`. |
 
 ### `run.sh` responsibilities
