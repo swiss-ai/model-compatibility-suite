@@ -216,8 +216,12 @@ class ChatClient:
 
         The first ``prompt_logprobs`` entry is ``null`` (no logprob for the very
         first token), so position 0 is returned as ``None``; positions 1+ carry
-        real ids. Raises ApiError if the endpoint doesn't return
-        ``prompt_logprobs``.
+        real ids.
+
+        ``prompt_logprobs`` is a vLLM extension. Where the endpoint ignores it
+        (SGLang), the ids come from the OpenAI-standard ``echo`` + ``logprobs``
+        instead (see ``_echoed_prompt_token_ids``). Raises ApiError if neither
+        gives the prompt tokens.
 
         ``add_special_tokens`` is deliberately never sent, so the result reflects
         the server's own default -- what the BOS checks are meant to probe (same
@@ -234,8 +238,40 @@ class ChatClient:
             raise ApiError(resp.status_code, resp.text)
         pl = resp.json()["choices"][0].get("prompt_logprobs")
         if not pl:
-            raise ApiError(resp.status_code, "endpoint returned no prompt_logprobs")
+            return self._echoed_prompt_token_ids(prompt, n)
         return [int(next(iter(e))) if e else None for e in pl[:n]]
+
+    def _echoed_prompt_token_ids(self, prompt: str, n: int) -> list:
+        """``prompt_token_ids`` for an endpoint without ``prompt_logprobs``.
+
+        ``echo`` + ``logprobs`` returns the prompt's tokens as strings, the
+        leading BOS included. Each string is mapped back to its id with a
+        no-specials ``/tokenize``; one that does not come back as a single token
+        is reported as ``None``. Position 0 is ``None`` as on the
+        ``prompt_logprobs`` path, so callers read both the same way."""
+        body = {
+            "model": self.config.model,
+            "prompt": prompt,
+            "max_tokens": 1,
+            "temperature": 0,
+            "echo": True,
+            "logprobs": 1,
+        }
+        resp = self._post("/completions", body)
+        if not resp.ok:
+            raise ApiError(resp.status_code, resp.text)
+        logprobs = resp.json()["choices"][0].get("logprobs") or {}
+        tokens = logprobs.get("tokens")
+        if not tokens:
+            raise ApiError(
+                resp.status_code,
+                "endpoint returned no prompt_logprobs and no echoed prompt tokens",
+            )
+        ids: list = [None]
+        for token in tokens[1:n]:
+            token_ids = self.tokenize(token, add_special_tokens=False)
+            ids.append(token_ids[0] if len(token_ids) == 1 else None)
+        return ids
 
     def tokenize(self, prompt: str, add_special_tokens: bool | None = None) -> list:
         """Token ids for ``prompt`` via the ``/tokenize`` endpoint.
