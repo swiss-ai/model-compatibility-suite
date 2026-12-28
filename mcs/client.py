@@ -57,6 +57,18 @@ def _record_iter_lines(resp: requests.Response) -> None:
     resp.iter_lines = teed
 
 
+def _detokenized_text(body: dict) -> str:
+    """The text in a ``/detokenize`` response: vLLM names it ``prompt``, SGLang
+    ``text``. A body with neither is a shape this client does not know, and says
+    so rather than surfacing as a bare ``KeyError`` in every dependent check."""
+    for key in ("prompt", "text"):
+        if key in body:
+            return body[key]
+    raise ValueError(
+        f"/detokenize response has neither 'prompt' nor 'text': {sorted(body)}"
+    )
+
+
 class ApiError(Exception):
     def __init__(self, status: int, body: str):
         super().__init__(f"HTTP {status}: {body[:500]}")
@@ -252,11 +264,28 @@ class ChatClient:
         return resp.json()["tokens"]
 
     def detokenize(self, tokens: list) -> str:
-        """Text for ``tokens`` via the ``/detokenize`` endpoint."""
-        resp = self._post("/detokenize", {"model": self.config.model, "tokens": tokens})
+        """Text for ``tokens`` via the ``/detokenize`` endpoint, special tokens
+        included.
+
+        Two server differences are absorbed here so the suites see one behavior:
+
+        * vLLM returns the text under ``prompt``, SGLang under ``text``.
+        * SGLang drops special tokens unless ``skip_special_tokens`` is false
+          (the BOS detokenizes to ``""``), while vLLM keeps them and ignores the
+          field. Every caller reads special tokens off the result, so it is
+          always sent as false.
+        """
+        resp = self._post(
+            "/detokenize",
+            {
+                "model": self.config.model,
+                "tokens": tokens,
+                "skip_special_tokens": False,
+            },
+        )
         if not resp.ok:
             raise ApiError(resp.status_code, resp.text)
-        return resp.json()["prompt"]
+        return _detokenized_text(resp.json())
 
     # -- convenience helpers used by suites ---------------------------------
 
