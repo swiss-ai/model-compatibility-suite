@@ -40,6 +40,16 @@ def _api_key() -> str:
     return key
 
 
+def _enable_thinking() -> bool:
+    """MCS_ENABLE_THINKING as a bool: 1/true/yes/on (any case) turn it on."""
+    return _env("MCS_ENABLE_THINKING", default="").lower() in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    )
+
+
 @dataclass(frozen=True)
 class Config:
     api_base: str
@@ -51,6 +61,10 @@ class Config:
     # plain args/env-var mode. Used only for display (compare-table columns,
     # recording filenames) -- never affects request behavior.
     label: str = ""
+    # --enable-thinking / MCS_ENABLE_THINKING: send every chat request (and the
+    # chat form of /tokenize) with chat_template_kwargs.enable_thinking=true,
+    # unless the check sets enable_thinking itself.
+    enable_thinking: bool = False
 
     @classmethod
     def from_env(cls) -> "Config":
@@ -67,6 +81,7 @@ class Config:
             # endpoints cap at 15 req/min per user -- pass --rate-limit (or set
             # MCS_RATE_LIMIT) to stay under such caps.
             rate_limit=float(_env("MCS_RATE_LIMIT", default="0")),
+            enable_thinking=_enable_thinking(),
         )
 
 
@@ -121,6 +136,7 @@ def load_providers(path: str) -> list:
                     entry.get("rate_limit") or _env("MCS_RATE_LIMIT", default="0")
                 ),
                 label=name,
+                enable_thinking=_enable_thinking(),
             )
         )
     return configs

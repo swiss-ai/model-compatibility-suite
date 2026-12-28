@@ -15,7 +15,7 @@
 #   bash run.sh --local --suite core
 #
 # Flags: --suite a,b  --model ID  --spec openai|dev  --base-url URL  --junit PATH
-#        --rate-limit N  --local
+#        --rate-limit N  --enable-thinking  --local
 #        --providers-config PATH  (compare across providers/endpoints in the
 #        file, e.g. CSCS vs RCP; mutually exclusive with --base-url/--model/
 #        --rate-limit -- see SPEC.md section 13)

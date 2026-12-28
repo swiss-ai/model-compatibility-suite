@@ -119,6 +119,7 @@ def run_checks(
     os.environ["MCS_MODEL"] = config.model
     os.environ["MCS_API_BASE"] = config.api_base
     os.environ["MCS_RATE_LIMIT"] = str(config.rate_limit)
+    os.environ["MCS_ENABLE_THINKING"] = "1" if config.enable_thinking else ""
     if config.api_key:
         os.environ["MCS_API_KEY"] = config.api_key
     # Namespaces --record-responses filenames by provider too, once providers
@@ -176,7 +177,10 @@ def report(
     if config.label:
         title += f"  (provider: {config.label})"
     print(f"Capability checks for {title}")
-    print(f"  endpoint: {config.api_base}\n")
+    print(f"  endpoint: {config.api_base}")
+    if config.enable_thinking:
+        print("  thinking: enabled (--enable-thinking)")
+    print()
     if not results:
         print("  (no checks ran -- unknown --capability, or no API key?)")
         return 1
@@ -259,6 +263,8 @@ def report_compare(
         else f"Capability comparison across {len(configs)} providers\n"
     )
     print(header_line)
+    if any(c.enable_thinking for c in configs):
+        print("Thinking: enabled (--enable-thinking)\n")
     header = " | ".join(f"{c:<{cw}}" for c, cw in zip(cols, colw))
     print(f"| {'Check':<{w}} | " + header + " |")
     print(f"|{'-' * (w + 2)}|" + "".join("-" * (cw + 2) + "|" for cw in colw))

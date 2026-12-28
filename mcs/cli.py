@@ -75,6 +75,14 @@ def main(argv=None) -> int:
         "endpoints like /tokenize and /detokenize",
     )
     p.add_argument(
+        "--enable-thinking",
+        action="store_true",
+        dest="enable_thinking",
+        help="send every chat request with chat_template_kwargs."
+        "enable_thinking=true (checks that set enable_thinking themselves "
+        "keep their own value)",
+    )
+    p.add_argument(
         "--record-responses",
         metavar="DIR",
         dest="record_dir",
@@ -110,6 +118,8 @@ def main(argv=None) -> int:
         os.environ["MCS_API_BASE"] = args.base_url
     if args.rate_limit is not None:
         os.environ["MCS_RATE_LIMIT"] = str(args.rate_limit)
+    if args.enable_thinking:
+        os.environ["MCS_ENABLE_THINKING"] = "1"
     if args.record_dir:
         if os.path.exists(args.record_dir):
             p.error(
